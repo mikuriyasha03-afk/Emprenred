@@ -1,0 +1,1795 @@
+<!DOCTYPE html>
+<html lang="es" class="scroll-smooth">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EmprenRed - Mercado Escolar</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts: Playfair Display + Plus Jakarta Sans -->
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,600;0,700;1,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Supabase JS SDK -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            blue: '#1d5b99',
+                            darkBlue: '#133e68',
+                            orange: '#f26522',
+                            lightBg: '#f8fafc',
+                            cardBg: '#ffffff',
+                            darkBg: '#0b1320',
+                            darkCard: '#152238'
+                        },
+                        sage: {
+                            500: '#4a6b5d',
+                            700: '#2d443a'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #f8fafc;
+            color: #0f172a;
+        }
+        .dark body {
+            background-color: #0b1320;
+            color: #e2e8f0;
+        }
+        .hover-lift {
+            transition: transform 0.15s ease-out, box-shadow 0.15s ease-out;
+        }
+        .hover-lift:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 14px rgba(29, 91, 153, 0.08);
+        }
+        .yt-scroll::-webkit-scrollbar { height: 4px; }
+        .yt-scroll::-webkit-scrollbar-track { background: transparent; }
+        .yt-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+        .dark .yt-scroll::-webkit-scrollbar-thumb { background: #334155; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col font-sans transition-colors duration-200">
+
+    <!-- ADMIN BANNER -->
+    <div id="adminBanner" class="hidden bg-[#133e68] text-white text-xs py-2 px-4 justify-between items-center z-40 border-b border-blue-900">
+        <div class="flex items-center gap-2">
+            <span class="bg-[#f26522] text-white text-[10px] uppercase font-semibold px-2 py-0.5 rounded-sm">Modo Admin</span>
+            <span>Gestión global EmprenRed activa</span>
+        </div>
+        <div class="flex items-center gap-4">
+            <button onclick="openModerationModal()" class="hover:underline text-xs flex items-center gap-1">
+                Revisiones y Planes (<span id="pendingCount">0</span>)
+            </button>
+            <button onclick="logoutAdmin()" class="text-slate-300 hover:text-white text-xs">Salir</button>
+        </div>
+    </div>
+
+    <!-- HEADER / NAV -->
+    <header class="border-b border-slate-200 dark:border-slate-800 bg-[#f8fafc]/90 dark:bg-[#0b1320]/90 backdrop-blur-sm sticky top-0 z-30">
+        <div class="w-full px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
+            
+            <!-- Logo & Liceo -->
+            <div class="flex items-center gap-4">
+                <div onclick="resetAllFilters()" class="cursor-pointer">
+                    <span class="font-serif italic text-2xl font-bold tracking-tight text-[#1d5b99] dark:text-[#f8fafc]">empren<span class="text-[#f26522]">red.</span></span>
+                </div>
+                
+                <div class="hidden md:block h-4 w-[1px] bg-slate-200 dark:bg-slate-800"></div>
+
+                <div class="hidden md:flex items-center text-xs">
+                    <select id="liceoSelector" onchange="handleLiceoChange()" class="bg-transparent font-medium text-slate-600 dark:text-slate-400 focus:outline-none cursor-pointer hover:text-slate-900">
+                        <option value="Liceo Bolivariano 'Andrés Bello'">Liceo Bolivariano "Andrés Bello"</option>
+                        <option value="E.T. 'Oscar Fernando Benedetti'">E.T. "Oscar Fernando Benedetti"</option>
+                        <option value="U.E. 'San José'">U.E. "San José"</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Acciones Derecha -->
+            <div class="flex items-center gap-2 sm:gap-3 text-xs">
+                <button onclick="openPlansModal()" class="px-2.5 py-1.5 border border-[#f26522]/40 text-[#f26522] hover:bg-[#f26522] hover:text-white rounded font-medium transition text-xs flex items-center gap-1">
+                    <i class="fa-solid fa-crown text-[10px]"></i>
+                    <span>Planes</span>
+                </button>
+
+                <button id="favoritesToggleBtn" onclick="toggleFavoritesFilter()" class="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900 relative" title="Guardados">
+                    <i class="fa-regular fa-bookmark text-sm"></i>
+                    <span id="favCountBadge" class="absolute top-1 right-1 bg-[#f26522] text-white text-[9px] w-3.5 h-3.5 rounded-full flex items-center justify-center hidden">0</span>
+                </button>
+
+                <button onclick="toggleDarkMode()" class="p-2 text-slate-600 dark:text-slate-400 hover:text-slate-900" title="Cambiar tema">
+                    <i id="themeIcon" class="fa-regular fa-moon text-sm"></i>
+                </button>
+
+                <button id="headerAccountBtn" onclick="openAccountModal()" class="px-2.5 py-1.5 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-[#1d5b99] rounded font-medium transition text-xs flex items-center gap-1.5">
+                    <i class="fa-regular fa-user text-[11px]"></i>
+                    <span id="headerAccountLabel">Mi cuenta</span>
+                </button>
+
+                <button onclick="triggerAdminLoginPrompt()" class="text-slate-400 hover:text-slate-700 px-1" title="Admin">
+                    <i class="fa-solid fa-key text-xs"></i>
+                </button>
+
+                <button onclick="openRegisterModal()" class="bg-[#1d5b99] hover:bg-[#133e68] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-[#0b1320] px-3.5 py-2 rounded font-medium transition text-xs">
+                    Publicar propuesta
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- INTRO & BUSCADOR EDITORIAL -->
+    <section class="w-full px-4 sm:px-8 pt-8 pb-4">
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-[#f26522] mb-2" id="currentLiceoDisplay">Liceo Bolivariano "Andrés Bello"</p>
+            <h1 class="font-serif text-3xl sm:text-4xl font-normal tracking-tight text-[#0f172a] dark:text-[#f8fafc] leading-snug">
+                El catálogo abierto de nuestra comunidad estudiantil.
+            </h1>
+            <p class="mt-2 text-slate-600 dark:text-slate-400 text-xs sm:text-sm">
+                Productos artesanales, tutorías entre pares e iniciativas locales organizadas dentro del plantel.
+            </p>
+        </div>
+
+        <div class="mt-6 w-full">
+            <div class="relative flex items-center border-b-2 border-[#1d5b99] dark:border-slate-200 py-1">
+                <i class="fa-solid fa-magnifying-glass text-slate-400 mr-3 text-xs"></i>
+                <input type="text" id="searchInput" oninput="handleSearch()" placeholder="Buscar por producto, estudiante, materia o servicio..." class="w-full bg-transparent border-none text-xs sm:text-sm focus:outline-none placeholder-slate-400">
+                <button id="clearSearchBtn" onclick="clearSearch()" class="hidden text-slate-400 hover:text-slate-700">
+                    <i class="fa-solid fa-xmark text-xs"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- BARRA DE FILTROS ESTILO YOUTUBE (CHIPS DE SCROLL HORIZONTAL) -->
+        <div class="mt-6 relative flex items-center">
+            <div id="ytChipsBar" class="flex items-center gap-2 overflow-x-auto yt-scroll py-2 px-1 text-xs whitespace-nowrap w-full">
+                <!-- Chips inyectados por JS -->
+            </div>
+        </div>
+    </section>
+
+    <!-- MAIN CONTAINER -->
+    <main class="w-full px-4 sm:px-8 py-2 flex-grow space-y-6">
+        
+        <!-- BARRA DE FILTROS LIMPIOS -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-y border-slate-200 dark:border-slate-800 py-3 text-xs">
+            
+            <!-- Roles -->
+            <div class="flex items-center gap-2 flex-wrap" id="roleFilters">
+                <span class="text-slate-400 mr-1">Comunidad:</span>
+                <button onclick="setRoleFilter('todos')" data-role="todos" class="role-btn font-semibold text-[#f26522] underline underline-offset-4">Todos</button>
+                <button onclick="setRoleFilter('Alumno')" data-role="Alumno" class="role-btn text-slate-600 dark:text-slate-400 hover:text-slate-900">Estudiantes</button>
+                <button onclick="setRoleFilter('Profesor')" data-role="Profesor" class="role-btn text-slate-600 dark:text-slate-400 hover:text-slate-900">Docentes</button>
+                <button onclick="setRoleFilter('Comunidad')" data-role="Comunidad" class="role-btn text-slate-600 dark:text-slate-400 hover:text-slate-900">Representantes</button>
+            </div>
+
+            <!-- Categorías y Verificados -->
+            <div class="flex items-center gap-4 flex-wrap">
+                <label class="flex items-center gap-1.5 cursor-pointer text-slate-600 dark:text-slate-400">
+                    <input type="checkbox" id="verifiedOnlyToggle" onchange="toggleVerifiedFilter()" class="rounded border-slate-300 text-[#f26522] focus:ring-0">
+                    <span>Verificados</span>
+                </label>
+
+                <div class="h-3 w-[1px] bg-slate-200 dark:bg-slate-800"></div>
+
+                <select id="sortBy" onchange="handleSort()" class="bg-transparent text-slate-600 dark:text-slate-400 focus:outline-none cursor-pointer">
+                    <option value="recent">Recientes</option>
+                    <option value="price-asc">Precio menor</option>
+                    <option value="price-desc">Precio mayor</option>
+                    <option value="rating">Valorados</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- CONTADOR -->
+        <div class="text-[11px] text-slate-500 font-medium tracking-wide uppercase">
+            <span id="resultsCount">0</span> publicaciones encontradas
+        </div>
+
+        <!-- REJILLA DE PRODUCTOS EDITORIAL -->
+        <div id="productsGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6 pt-2"></div>
+
+        <!-- ESTADO VACÍO -->
+        <div id="emptyState" class="hidden text-center py-16 space-y-2">
+            <p class="font-serif text-lg text-slate-700 dark:text-slate-300">No hay publicaciones disponibles.</p>
+            <p class="text-xs text-slate-500 max-w-xs mx-auto">Prueba ajustando los criterios de búsqueda o seleccionando otra categoría.</p>
+            <button onclick="resetAllFilters()" class="mt-2 text-xs font-semibold text-[#f26522] underline">Limpiar filtros</button>
+        </div>
+    </main>
+
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-200 dark:border-slate-800 py-8 mt-16 text-xs text-slate-500">
+        <div class="w-full px-4 sm:px-8 flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div>
+                <span class="font-serif italic font-bold text-slate-800 dark:text-slate-200">emprenred</span> — Red de emprendimiento escolar y comunitario.
+            </div>
+            <div class="flex gap-4">
+                <button onclick="openPlansModal()" class="hover:text-[#f26522] underline">Planes y membresías</button>
+                <span>•</span>
+                <span>Modera EmprenRed</span>
+            </div>
+        </div>
+    </footer>
+
+    <!-- MODAL: PLANES Y MEMBRESÍAS -->
+    <div id="plansModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-150">
+        <div class="bg-[#f8fafc] dark:bg-[#152238] border border-slate-200 dark:border-slate-800 max-w-3xl w-full max-h-[90vh] overflow-y-auto p-6 space-y-5">
+            <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div>
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-[#f26522]">Membresías EmprenRed</span>
+                    <h3 class="font-serif text-xl text-[#0f172a] dark:text-[#f8fafc]">Planes para emprendedores y comunidad</h3>
+                </div>
+                <button onclick="closePlansModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                <!-- PLAN GRATUITO -->
+                <div class="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1320] p-4 flex flex-col justify-between space-y-4">
+                    <div class="space-y-2">
+                        <span class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Inicial</span>
+                        <h4 class="font-serif text-lg text-[#0f172a] dark:text-white">Plan Estudiante</h4>
+                        <div class="text-2xl font-bold text-[#0f172a] dark:text-white">$0 <span class="text-[11px] font-normal text-slate-400">/ mes</span></div>
+                        <ul class="space-y-1.5 text-slate-600 dark:text-slate-400 pt-2">
+                            <li>• Hasta 2 publicaciones activas</li>
+                            <li>• Contacto directo por WhatsApp</li>
+                            <li>• Revisión estándar por EmprenRed</li>
+                        </ul>
+                    </div>
+                    <button onclick="selectPlanAction('free')" id="btnPlanFree" class="w-full py-2 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 font-medium">
+                        Plan actual
+                    </button>
+                </div>
+
+                <!-- PLAN PREMIUM -->
+                <div class="border-2 border-[#f26522] bg-white dark:bg-[#0b1320] p-4 flex flex-col justify-between space-y-4 relative">
+                    <span class="absolute -top-2.5 right-3 bg-[#f26522] text-white text-[9px] uppercase font-bold px-2 py-0.5">Recomendado</span>
+                    <div class="space-y-2">
+                        <span class="text-[10px] uppercase tracking-wider text-[#f26522] font-semibold">Destacado</span>
+                        <h4 class="font-serif text-lg text-[#0f172a] dark:text-white">Plan Impulso Pro</h4>
+                        <div class="text-2xl font-bold text-[#0f172a] dark:text-white">$3.00 <span class="text-[11px] font-normal text-slate-400">/ mes</span></div>
+                        <ul class="space-y-1.5 text-slate-600 dark:text-slate-400 pt-2">
+                            <li>• Hasta 10 publicaciones activas</li>
+                            <li>• Insignia Destacada en catálogo</li>
+                            <li>• Prioridad de revisión en /admin</li>
+                            <li>• Estadísticas básicas de interés</li>
+                        </ul>
+                    </div>
+                    <button onclick="selectPlanAction('premium')" id="btnPlanPremium" class="w-full py-2 bg-[#f26522] hover:bg-[#d95314] text-white font-medium">
+                        Solicitar Plan Pro
+                    </button>
+                </div>
+
+                <!-- PLAN INSTITUCIONAL -->
+                <div class="border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1320] p-4 flex flex-col justify-between space-y-4">
+                    <div class="space-y-2">
+                        <span class="text-[10px] uppercase tracking-wider text-[#1d5b99] font-semibold">Comunidad / Plantel</span>
+                        <h4 class="font-serif text-lg text-[#0f172a] dark:text-white">Plan Feria Escolar</h4>
+                        <div class="text-2xl font-bold text-[#0f172a] dark:text-white">$10.00 <span class="text-[11px] font-normal text-slate-400">/ mes</span></div>
+                        <ul class="space-y-1.5 text-slate-600 dark:text-slate-400 pt-2">
+                            <li>• Publicaciones ilimitadas</li>
+                            <li>• Ideal para ferias, promociones y docentes</li>
+                            <li>• Soporte directo del equipo EmprenRed</li>
+                        </ul>
+                    </div>
+                    <button onclick="selectPlanAction('institucional')" id="btnPlanInstitucional" class="w-full py-2 bg-[#1d5b99] hover:bg-[#133e68] text-white font-medium">
+                        Solicitar Plan Feria
+                    </button>
+                </div>
+            </div>
+
+            <!-- BLOQUE DE SOLICITUD DE UPGRADE -->
+            <div id="planRequestBox" class="hidden border-t border-slate-200 dark:border-slate-800 pt-4 space-y-3 text-xs">
+                <p class="font-semibold text-[#0f172a] dark:text-white" id="planRequestTitle">Solicitud de activación</p>
+                <p class="text-slate-600 dark:text-slate-400">
+                    Para activar tu plan, envía tu referencia de Pago Móvil o transferencia al equipo de <b>EmprenRed</b>. Una vez verificado, tu cuenta se actualizará automáticamente en el catálogo.
+                </p>
+                <div class="flex flex-col sm:flex-row gap-2">
+                    <input type="text" id="paymentRefInput" placeholder="Referencia de pago o correo de tu cuenta..." class="flex-1 p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    <button onclick="submitPlanUpgradeRequest()" class="px-4 py-2 bg-[#1d5b99] text-white font-medium">
+                        Enviar comprobante y avisar por WhatsApp
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: MI CUENTA (PERFIL, PLAN Y MIS PROPUESTAS) -->
+    <div id="accountModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-150">
+        <div class="bg-[#f8fafc] dark:bg-[#152238] border border-slate-200 dark:border-slate-800 max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4">
+            <div class="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-serif text-lg text-[#0f172a] dark:text-[#f8fafc]">Mi cuenta EmprenRed</h3>
+                <button onclick="closeAccountModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <div id="accountLoggedOutView" class="space-y-3 text-xs">
+                <p class="text-slate-600 dark:text-slate-400">Inicia sesión o crea tu cuenta para gestionar tus emprendimientos y tu plan.</p>
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">Correo electrónico</label>
+                    <input type="email" id="accEmailInput" placeholder="usuario@correo.com" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">Contraseña</label>
+                    <input type="password" id="accPassInput" placeholder="••••••••" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button onclick="handleAccountAuth(true)" class="py-2 bg-[#1d5b99] text-white font-medium">Iniciar Sesión</button>
+                    <button onclick="handleAccountAuth(false)" class="py-2 border border-slate-300 dark:border-slate-700 font-medium">Crear Cuenta</button>
+                </div>
+            </div>
+
+            <div id="accountLoggedInView" class="hidden space-y-4 text-xs">
+                <div class="p-3 bg-white dark:bg-[#0b1320] border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">Correo:</span>
+                        <span id="accUserEmail" class="font-semibold"></span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">Plan actual:</span>
+                        <span id="accUserPlanBadge" class="px-2 py-0.5 bg-slate-200 dark:bg-slate-800 font-semibold uppercase text-[10px]">Gratuito</span>
+                    </div>
+                    <div class="flex justify-between items-center">
+                        <span class="text-slate-400">Publicaciones usadas:</span>
+                        <span id="accListingsUsage" class="font-semibold">0 / 2</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-2">
+                    <button onclick="closeAccountModal(); openPlansModal();" class="flex-1 py-2 bg-[#f26522] text-white font-medium">Mejorar Plan</button>
+                    <button onclick="signOutUserAccount()" class="px-3 py-2 border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300">Cerrar sesión</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: LOGIN ADMIN -->
+    <div id="adminLoginModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-150">
+        <div class="bg-[#f8fafc] dark:bg-[#152238] border border-slate-200 dark:border-slate-800 max-w-xs w-full p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h3 class="font-serif text-base text-[#0f172a] dark:text-[#f8fafc]">Administración EmprenRed</h3>
+                <button onclick="closeAdminLoginModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            <form onsubmit="handleAdminLoginSubmit(event)" class="space-y-3 text-xs">
+                <input type="email" id="adminEmailInput" placeholder="admin@emprenred.com" required class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                <input type="password" id="adminPasswordInput" placeholder="Contraseña" required class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                <button type="submit" class="w-full py-2 bg-[#1d5b99] text-white dark:bg-slate-100 dark:text-[#0b1320] font-medium">Acceder</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL: MODERACIÓN Y PLANES ADMIN -->
+    <div id="moderationModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-150">
+        <div class="bg-[#f8fafc] dark:bg-[#152238] border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[85vh] overflow-y-auto p-6 space-y-5">
+            <div class="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-serif text-base">Panel /admin — Moderación y Planes</h3>
+                <button onclick="closeModerationModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+            
+            <div class="space-y-2 text-xs">
+                <h4 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Propuestas pendientes</h4>
+                <div id="pendingListContainer" class="space-y-3"></div>
+            </div>
+
+            <div class="space-y-2 text-xs border-t border-slate-200 dark:border-slate-800 pt-4">
+                <h4 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Solicitudes de Plan Premium</h4>
+                <div id="pendingPlansContainer" class="space-y-3"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: DETALLE -->
+    <div id="detailModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-150">
+        <div class="bg-[#f8fafc] dark:bg-[#152238] border border-slate-200 dark:border-slate-800 max-w-lg w-full max-h-[90vh] overflow-y-auto" id="detailModalCard"></div>
+    </div>
+
+    <!-- MODAL: PUBLICAR -->
+    <div id="registerModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 opacity-0 pointer-events-none transition-opacity duration-150">
+        <div class="bg-[#f8fafc] dark:bg-[#152238] border border-slate-200 dark:border-slate-800 max-w-md w-full max-h-[90vh] overflow-y-auto p-6 space-y-4" id="registerModalCard">
+            <div class="flex justify-between items-center pb-2 border-b border-slate-200 dark:border-slate-800">
+                <h3 class="font-serif text-lg" id="modalTitleText">Nueva propuesta</h3>
+                <button onclick="closeRegisterModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+            </div>
+
+            <!-- ESTADO DE SESIÓN Y LÍMITE DE PLAN -->
+            <div id="authStatusBanner" class="p-2.5 bg-blue-50 dark:bg-slate-900 border border-blue-200 dark:border-slate-700 text-xs flex justify-between items-center">
+                <span id="authStatusText">Verificando sesión...</span>
+                <button type="button" id="authActionToggleBtn" onclick="toggleAuthMode()" class="text-[#f26522] font-semibold underline">Iniciar Sesión</button>
+            </div>
+
+            <!-- FORMULARIO DE ACCESO / REGISTRO SUPABASE -->
+            <div id="supabaseAuthBox" class="space-y-3 text-xs hidden">
+                <p id="authModeHelp" class="text-slate-500">Regístrate con tu correo para publicar y gestionar tu plan.</p>
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">Correo electrónico *</label>
+                    <input type="email" id="authEmail" placeholder="estudiante@liceo.edu" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                </div>
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">Contraseña *</label>
+                    <input type="password" id="authPassword" placeholder="••••••••" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                </div>
+                <button type="button" onclick="handleSupabaseAuthSubmit()" id="authSubmitBtn" class="w-full py-2 bg-[#1d5b99] text-white dark:bg-slate-100 dark:text-[#0b1320] font-medium">Registrarse y Verificar Correo</button>
+            </div>
+
+            <!-- FORMULARIO DE PUBLICACIÓN -->
+            <form id="registerForm" onsubmit="handleFormSubmit(event)" class="space-y-3 text-xs">
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">Nombre de la propuesta o producto *</label>
+                    <input type="text" id="formTitle" required placeholder="Ej: Guías de Física o Ponqués caseros" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Tu nombre *</label>
+                        <input type="text" id="formOwner" required placeholder="Ej: María Pérez" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Rol *</label>
+                        <select id="formRole" required onchange="updateRoleDetailPlaceholder()" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                            <option value="Alumno">Estudiante</option>
+                            <option value="Profesor">Docente</option>
+                            <option value="Comunidad">Representante</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Año / Sección / Cargo *</label>
+                        <input type="text" id="formRoleDetail" required placeholder="Ej: 4to Año B" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Categoría *</label>
+                        <select id="formCategory" required class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                            <option value="Alimentos & Dulces">Alimentos & Dulces</option>
+                            <option value="Tutorías & Clases">Tutorías & Clases</option>
+                            <option value="Papelería & Arte">Papelería & Arte</option>
+                            <option value="Tecnología & Servicios">Tecnología & Servicios</option>
+                            <option value="Moda & Accesorios">Moda & Accesorios</option>
+                        </select>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN DE ETIQUETAS Y REQUERIMIENTOS OBLIGATORIOS -->
+                <div class="p-2.5 border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/40 rounded space-y-1.5">
+                    <label class="block text-slate-700 dark:text-slate-300 font-semibold text-[11px]">
+                        Etiquetas / Requerimientos (Selecciona al menos 1) *
+                    </label>
+                    <div class="grid grid-cols-2 gap-1.5 text-[11px] text-slate-600 dark:text-slate-400" id="formTagsContainer">
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" value="gluten-free" class="form-tag-checkbox rounded border-slate-300 text-[#f26522] focus:ring-0">
+                            <span>🌾 Sin Gluten</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" value="vegan" class="form-tag-checkbox rounded border-slate-300 text-[#f26522] focus:ring-0">
+                            <span>🌱 Vegano</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" value="lactose-free" class="form-tag-checkbox rounded border-slate-300 text-[#f26522] focus:ring-0">
+                            <span>🥛 Sin Lactosa</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" value="in-stock" class="form-tag-checkbox rounded border-slate-300 text-[#f26522] focus:ring-0">
+                            <span>⚡ Entrega Inmediata</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" value="custom-order" class="form-tag-checkbox rounded border-slate-300 text-[#f26522] focus:ring-0">
+                            <span>📅 Bajo Pedido</span>
+                        </label>
+                        <label class="flex items-center gap-1.5 cursor-pointer">
+                            <input type="checkbox" value="standard" class="form-tag-checkbox rounded border-slate-300 text-[#f26522] focus:ring-0">
+                            <span>📦 Estándar / General</span>
+                        </label>
+                    </div>
+                    <p id="formTagsError" class="text-[10px] text-rose-500 hidden font-medium">Debes seleccionar al menos una etiqueta o requerimiento.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Precio USD ($) *</label>
+                        <input type="number" step="0.5" id="formPriceUsd" required placeholder="2.50" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Precio Bs (Opcional)</label>
+                        <input type="text" id="formPriceVes" placeholder="100 Bs" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">WhatsApp de contacto *</label>
+                        <input type="tel" id="formWhatsapp" required placeholder="+584121234567" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-slate-600 dark:text-slate-400 mb-1">Lugar de encuentro *</label>
+                        <input type="text" id="formDeliveryPoint" required placeholder="Ej: Pasillo central en recreo" class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">URL de Imagen (Opcional)</label>
+                    <input type="url" id="formImage" placeholder="https://..." class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block text-slate-600 dark:text-slate-400 mb-1">Descripción detallada *</label>
+                    <textarea id="formDescription" required rows="3" placeholder="Detalles de la entrega, contenido o especificaciones..." class="w-full p-2 border border-slate-300 dark:border-slate-700 bg-transparent focus:outline-none"></textarea>
+                </div>
+
+                <div class="pt-2 flex justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+                    <button type="button" onclick="closeRegisterModal()" class="px-3 py-1.5 text-slate-500">Cancelar</button>
+                    <button type="submit" class="px-4 py-1.5 bg-[#1d5b99] text-white dark:bg-slate-100 dark:text-[#0b1320]">Enviar para aprobación</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- NOTIFICACIONES LIGERAS -->
+    <div id="toastContainer" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2"></div>
+
+    <!-- SCRIPT DE LÓGICA -->
+    <script>
+        // ==========================================
+        // 1. CONFIGURACIÓN SUPABASE (REEMPLAZA AQUÍ)
+        // ==========================================
+        const SUPABASE_URL = 'https://tu-proyecto.supabase.co';
+        const SUPABASE_ANON_KEY = 'tu-anon-key';
+        const EMPRENRED_ADMIN_WHATSAPP = '584120000000'; // Tu número WhatsApp para recibir avisos de pago de planes
+
+        let supabaseClient = null;
+        try {
+            if (window.supabase && SUPABASE_URL !== 'https://tu-proyecto.supabase.co') {
+                supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+            }
+        } catch(e) {
+            console.warn("Supabase no inicializado:", e);
+        }
+
+        let currentSupabaseUser = null;
+        let currentUserProfile = {
+            plan: 'free',
+            role: 'Alumno',
+            full_name: ''
+        };
+        let isLoginMode = false;
+        let selectedUpgradePlan = null;
+
+        const PLAN_LIMITS = {
+            free: { label: 'Plan Estudiante (Gratis)', maxListings: 2, isFeatured: false },
+            premium: { label: 'Plan Impulso Pro', maxListings: 10, isFeatured: true },
+            institucional: { label: 'Plan Feria Escolar', maxListings: 999, isFeatured: true }
+        };
+
+        const initialProducts = [
+            {
+                id: 1,
+                title: "Galletas artesanales de chispas y Red Velvet",
+                owner: "Sofía Martínez",
+                ownerEmail: "sofia@ejemplo.com",
+                role: "Alumno",
+                roleDetail: "4to Año B",
+                category: "Alimentos & Dulces",
+                tags: ["gluten-free", "in-stock"],
+                priceUsd: 2.50,
+                priceVes: "100 Bs",
+                image: "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=600&q=80",
+                description: "Preparadas de forma casera cada mañana. Opción 100% sin gluten disponible. Entrega directa en el área del primer recreo.",
+                whatsapp: "+584121234567",
+                deliveryPoint: "Pasillo principal (10:00 am)",
+                payments: ["Pago Móvil", "Efectivo"],
+                rating: 4.9,
+                reviewsCount: 18,
+                isVerified: true,
+                isFeatured: true,
+                status: "approved",
+                createdAt: "2026-03-01"
+            },
+            {
+                id: 2,
+                title: "Asesorías de Física, Química y Matemática",
+                owner: "Prof. Carlos Mendoza",
+                ownerEmail: "carlos@ejemplo.com",
+                role: "Profesor",
+                roleDetail: "Docente Ciencias",
+                category: "Tutorías & Clases",
+                tags: ["custom-order"],
+                priceUsd: 8.00,
+                priceVes: "320 Bs",
+                image: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=600&q=80",
+                description: "Resolución de guías prácticas y refuerzo individualizado para exámenes finales.",
+                whatsapp: "+584149876543",
+                deliveryPoint: "Biblioteca escolar (2:00 pm)",
+                payments: ["Pago Móvil", "Zinli"],
+                rating: 5.0,
+                reviewsCount: 32,
+                isVerified: true,
+                isFeatured: false,
+                status: "approved",
+                createdAt: "2026-03-02"
+            },
+            {
+                id: 3,
+                title: "Mantenimiento básico y formateo de Laptops",
+                owner: "Mateo Silva",
+                ownerEmail: "mateo@ejemplo.com",
+                role: "Alumno",
+                roleDetail: "5to Año Electrónica",
+                category: "Tecnología & Servicios",
+                tags: ["in-stock"],
+                priceUsd: 15.00,
+                priceVes: "600 Bs",
+                image: "https://images.unsplash.com/photo-1597872250969-25923240ccd1?auto=format&fit=crop&w=600&q=80",
+                description: "Instalación de paquetes de oficina, limpieza de virus e inspección física.",
+                whatsapp: "+584241122334",
+                deliveryPoint: "Entrada principal (Hora de salida)",
+                payments: ["Pago Móvil", "Zinli"],
+                rating: 4.8,
+                reviewsCount: 12,
+                isVerified: false,
+                isFeatured: false,
+                status: "pending",
+                createdAt: "2026-03-03"
+            },
+            {
+                id: 4,
+                title: "Encuadernación y libretas hechas a mano",
+                owner: "Elena Morales",
+                ownerEmail: "elena@ejemplo.com",
+                role: "Comunidad",
+                roleDetail: "Representante",
+                category: "Papelería & Arte",
+                tags: ["vegan", "custom-order"],
+                priceUsd: 5.00,
+                priceVes: "200 Bs",
+                image: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80",
+                description: "Libretas empastadas artesanalmente con papel reciclado de alto gramaje e insumos veganos.",
+                whatsapp: "+584125566778",
+                deliveryPoint: "Portería del plantel (Mañana)",
+                payments: ["Pago Móvil", "Efectivo"],
+                rating: 4.9,
+                reviewsCount: 25,
+                isVerified: true,
+                isFeatured: true,
+                status: "approved",
+                createdAt: "2026-03-04"
+            }
+        ];
+
+        let products = (() => {
+            const saved = localStorage.getItem('emprenred_products');
+            if (saved) {
+                try { return JSON.parse(saved); } catch(e) { return [...initialProducts]; }
+            }
+            return [...initialProducts];
+        })();
+
+        let planRequests = (() => {
+            const saved = localStorage.getItem('emprenred_plan_requests');
+            if (saved) {
+                try { return JSON.parse(saved); } catch(e) { return []; }
+            }
+            return [];
+        })();
+
+        let favorites = (() => {
+            const saved = localStorage.getItem('emprenred_favorites');
+            if (saved) {
+                try { return new Set(JSON.parse(saved)); } catch(e) { return new Set(); }
+            }
+            return new Set();
+        })();
+
+        let isAdminLoggedIn = false;
+        let selectedRole = 'todos';
+        let selectedCategory = 'todas';
+        let selectedTags = new Set();
+        let searchQuery = '';
+        let showOnlyFavorites = false;
+        let showOnlyVerified = false;
+        let currentSort = 'recent';
+
+        const ytChips = [
+            { id: 'cat-todas', type: 'category', value: 'todas', label: 'Todos' },
+            { id: 'cat-alimentos', type: 'category', value: 'Alimentos & Dulces', label: '🍿 Alimentos & Dulces' },
+            { id: 'cat-tutorias', type: 'category', value: 'Tutorías & Clases', label: '📚 Tutorías & Clases' },
+            { id: 'cat-papeleria', type: 'category', value: 'Papelería & Arte', label: '🎨 Papelería & Arte' },
+            { id: 'cat-tecno', type: 'category', value: 'Tecnología & Servicios', label: '💻 Tecnología' },
+            { id: 'cat-moda', type: 'category', value: 'Moda & Accesorios', label: '👕 Moda' },
+            { id: 'tag-gluten-free', type: 'tag', value: 'gluten-free', label: '🌾 Sin Gluten' },
+            { id: 'tag-vegan', type: 'tag', value: 'vegan', label: '🌱 Vegano' },
+            { id: 'tag-lactose-free', type: 'tag', value: 'lactose-free', label: '🥛 Sin Lactosa' },
+            { id: 'tag-in-stock', type: 'tag', value: 'in-stock', label: '⚡ Entrega Inmediata' },
+            { id: 'tag-custom-order', type: 'tag', value: 'custom-order', label: '📅 Bajo Pedido' }
+        ];
+
+        const tagLabels = {
+            "gluten-free": "🌾 Sin Gluten",
+            "vegan": "🌱 Vegano",
+            "lactose-free": "🥛 Sin Lactosa",
+            "in-stock": "⚡ Entrega Inmediata",
+            "custom-order": "📅 Bajo Pedido",
+            "standard": "📦 Estándar"
+        };
+
+        document.addEventListener('DOMContentLoaded', async () => {
+            renderYtChips();
+            await loadProductsFromSupabase();
+            renderProducts();
+            updatePendingCount();
+            initTheme();
+            updateFavBadgeUI();
+
+            if (supabaseClient) {
+                try {
+                    const { data: { session } } = await supabaseClient.auth.getSession();
+                    if (session) {
+                        currentSupabaseUser = session.user;
+                        await loadUserProfileFromSupabase(session.user.id);
+                    }
+                } catch(e) {
+                    console.error("Error obteniendo sesión Supabase:", e);
+                }
+            }
+            updateAuthUI();
+        });
+
+        async function loadProductsFromSupabase() {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('listings')
+                    .select('*')
+                    .order('created_at', { ascending: false });
+                if (!error && data && data.length > 0) {
+                    products = data.map(row => ({
+                        id: row.id,
+                        title: row.title,
+                        owner: row.owner_name || 'Emprendedor',
+                        ownerEmail: row.owner_email || '',
+                        role: row.role || 'Alumno',
+                        roleDetail: row.role_detail || '',
+                        category: row.category,
+                        tags: row.tags || ['standard'],
+                        priceUsd: Number(row.price_usd || 0),
+                        priceVes: row.price_ves_label || '',
+                        image: row.image_url || 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80',
+                        description: row.description || '',
+                        whatsapp: row.whatsapp || '',
+                        deliveryPoint: row.delivery_point || '',
+                        payments: row.payments || ['Pago Móvil', 'Efectivo'],
+                        rating: 5.0,
+                        reviewsCount: 1,
+                        isVerified: Boolean(row.is_verified),
+                        isFeatured: Boolean(row.is_featured),
+                        status: row.status || 'pending',
+                        createdAt: row.created_at ? row.created_at.split('T')[0] : '2026-03-01'
+                    }));
+                }
+            } catch (e) {
+                console.warn("Usando caché local de publicaciones:", e);
+            }
+        }
+
+        async function loadUserProfileFromSupabase(userId) {
+            if (!supabaseClient) return;
+            try {
+                const { data, error } = await supabaseClient
+                    .from('profiles')
+                    .select('*')
+                    .eq('id', userId)
+                    .single();
+                if (!error && data) {
+                    currentUserProfile = {
+                        plan: data.plan || 'free',
+                        role: data.role || 'Alumno',
+                        full_name: data.full_name || ''
+                    };
+                    if (data.role === 'superadmin') {
+                        activateAdminInterface();
+                    }
+                }
+            } catch (e) {
+                console.warn("No se encontró perfil extendido, usando plan gratuito:", e);
+            }
+        }
+
+        function saveProductsState() {
+            localStorage.setItem('emprenred_products', JSON.stringify(products));
+        }
+
+        function savePlanRequestsState() {
+            localStorage.setItem('emprenred_plan_requests', JSON.stringify(planRequests));
+        }
+
+        function saveFavoritesState() {
+            localStorage.setItem('emprenred_favorites', JSON.stringify(Array.from(favorites)));
+        }
+
+        function escapeHtml(str) {
+            if (!str) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+        }
+
+        function initTheme() {
+            if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.classList.add('dark');
+                updateThemeIcon(true);
+            }
+        }
+
+        function toggleDarkMode() {
+            const isDark = document.documentElement.classList.toggle('dark');
+            updateThemeIcon(isDark);
+        }
+
+        function updateThemeIcon(isDark) {
+            const icon = document.getElementById('themeIcon');
+            icon.className = isDark ? 'fa-regular fa-sun text-sm' : 'fa-regular fa-moon text-sm';
+        }
+
+        function handleLiceoChange() {
+            const selectedLiceo = document.getElementById('liceoSelector').value;
+            document.getElementById('currentLiceoDisplay').textContent = selectedLiceo;
+            showToast(`Plantel: ${selectedLiceo}`);
+        }
+
+        function renderYtChips() {
+            const container = document.getElementById('ytChipsBar');
+            container.innerHTML = ytChips.map(chip => {
+                let isActive = false;
+                if (chip.type === 'category') {
+                    isActive = (selectedCategory === chip.value);
+                } else if (chip.type === 'tag') {
+                    isActive = selectedTags.has(chip.value);
+                }
+
+                const activeClasses = "bg-[#0f172a] text-white dark:bg-slate-100 dark:text-[#0b1320] font-medium shadow-sm";
+                const inactiveClasses = "bg-slate-200/70 hover:bg-slate-200 text-slate-700 dark:bg-slate-800 dark:hover:bg-slate-700 dark:text-slate-300";
+
+                return `
+                    <button onclick="handleChipClick('${chip.type}', '${escapeHtml(chip.value)}')"
+                            class="px-3 py-1.5 rounded-lg text-xs transition duration-150 flex-shrink-0 cursor-pointer ${isActive ? activeClasses : inactiveClasses}">
+                        ${escapeHtml(chip.label)}
+                    </button>
+                `;
+            }).join('');
+        }
+
+        function handleChipClick(type, value) {
+            if (type === 'category') {
+                selectedCategory = value;
+            } else if (type === 'tag') {
+                if (selectedTags.has(value)) {
+                    selectedTags.delete(value);
+                } else {
+                    selectedTags.add(value);
+                }
+            }
+            renderYtChips();
+            renderProducts();
+        }
+
+        function setRoleFilter(role) {
+            selectedRole = role;
+            document.querySelectorAll('.role-btn').forEach(btn => {
+                const bRole = btn.getAttribute('data-role');
+                if (bRole === role) {
+                    btn.className = "role-btn font-semibold text-[#f26522] underline underline-offset-4";
+                } else {
+                    btn.className = "role-btn text-slate-600 dark:text-slate-400 hover:text-slate-900";
+                }
+            });
+            renderProducts();
+        }
+
+        function handleSearch() {
+            const input = document.getElementById('searchInput');
+            searchQuery = input.value.trim().toLowerCase();
+            document.getElementById('clearSearchBtn').classList.toggle('hidden', searchQuery === '');
+            renderProducts();
+        }
+
+        function clearSearch() {
+            document.getElementById('searchInput').value = '';
+            searchQuery = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            renderProducts();
+        }
+
+        function toggleFavoritesFilter() {
+            showOnlyFavorites = !showOnlyFavorites;
+            const btn = document.getElementById('favoritesToggleBtn');
+            btn.classList.toggle('text-[#f26522]', showOnlyFavorites);
+            renderProducts();
+        }
+
+        function toggleVerifiedFilter() {
+            showOnlyVerified = document.getElementById('verifiedOnlyToggle').checked;
+            renderProducts();
+        }
+
+        function handleSort() {
+            currentSort = document.getElementById('sortBy').value;
+            renderProducts();
+        }
+
+        function resetAllFilters() {
+            selectedRole = 'todos';
+            selectedCategory = 'todas';
+            selectedTags.clear();
+            searchQuery = '';
+            showOnlyFavorites = false;
+            showOnlyVerified = false;
+            document.getElementById('verifiedOnlyToggle').checked = false;
+            document.getElementById('searchInput').value = '';
+            document.getElementById('clearSearchBtn').classList.add('hidden');
+            document.getElementById('favoritesToggleBtn').classList.remove('text-[#f26522]');
+            
+            setRoleFilter('todos');
+            renderYtChips();
+            renderProducts();
+        }
+
+        function updateFavBadgeUI() {
+            const badge = document.getElementById('favCountBadge');
+            if (favorites.size > 0) {
+                badge.textContent = favorites.size;
+                badge.classList.remove('hidden');
+            } else {
+                badge.classList.add('hidden');
+            }
+        }
+
+        function renderProducts() {
+            const grid = document.getElementById('productsGrid');
+            const emptyState = document.getElementById('emptyState');
+            const resultsCount = document.getElementById('resultsCount');
+
+            let filtered = products.filter(item => {
+                if (!isAdminLoggedIn && item.status !== 'approved') return false;
+                if (selectedRole !== 'todos' && item.role !== selectedRole) return false;
+                if (selectedCategory !== 'todas' && item.category !== selectedCategory) return false;
+                if (showOnlyFavorites && !favorites.has(item.id)) return false;
+                if (showOnlyVerified && !item.isVerified) return false;
+
+                if (selectedTags.size > 0) {
+                    const itemTags = item.tags || [];
+                    for (let reqTag of selectedTags) {
+                        if (!itemTags.includes(reqTag)) return false;
+                    }
+                }
+
+                if (searchQuery !== '') {
+                    const matchTitle = item.title.toLowerCase().includes(searchQuery);
+                    const matchOwner = item.owner.toLowerCase().includes(searchQuery);
+                    const matchDesc = item.description.toLowerCase().includes(searchQuery);
+                    const matchCat = item.category.toLowerCase().includes(searchQuery);
+                    if (!matchTitle && !matchOwner && !matchDesc && !matchCat) return false;
+                }
+                return true;
+            });
+
+            filtered.sort((a, b) => {
+                if (currentSort === 'price-asc') return a.priceUsd - b.priceUsd;
+                if (currentSort === 'price-desc') return b.priceUsd - a.priceUsd;
+                if (currentSort === 'rating') return b.rating - a.rating;
+                if (Boolean(b.isFeatured) !== Boolean(a.isFeatured)) {
+                    return b.isFeatured ? 1 : -1;
+                }
+                return new Date(b.createdAt) - new Date(a.createdAt);
+            });
+
+            resultsCount.textContent = filtered.length;
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyState.classList.remove('hidden');
+                return;
+            }
+
+            emptyState.classList.add('hidden');
+
+            grid.innerHTML = filtered.map(item => {
+                const isFav = favorites.has(item.id);
+                const safeTitle = escapeHtml(item.title);
+                const safeOwner = escapeHtml(item.owner);
+                const safeCategory = escapeHtml(item.category);
+                const safeDesc = escapeHtml(item.description);
+                const safePriceVes = escapeHtml(item.priceVes || '');
+                const safeWhatsapp = escapeHtml(item.whatsapp || '');
+                const safeImage = escapeHtml(item.image);
+                const idParam = typeof item.id === 'string' ? `'${escapeHtml(item.id)}'` : item.id;
+
+                const itemTagsHtml = (item.tags || []).map(t => {
+                    const label = tagLabels[t] || t;
+                    return `<span class="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] px-1.5 py-0.5 rounded">${escapeHtml(label)}</span>`;
+                }).join(' ');
+
+                return `
+                    <article class="bg-white dark:bg-[#152238] border ${item.isFeatured ? 'border-[#f26522]/70' : 'border-slate-200 dark:border-slate-800'} hover-lift flex flex-col justify-between group p-4 space-y-3">
+                        <div class="space-y-3">
+                            <div class="relative h-44 w-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                                <img src="${safeImage}" alt="${safeTitle}" class="w-full h-full object-cover filter grayscale-[15%] group-hover:grayscale-0 transition duration-300" onerror="this.onerror=null; this.src='https://placehold.co/600x400/e2e8f0/1d5b99?text=EmprenRed';">
+                                
+                                ${item.isFeatured ? `
+                                    <span class="absolute top-2 left-2 bg-[#f26522] text-white text-[9px] uppercase font-bold px-2 py-0.5">
+                                        Destacado
+                                    </span>
+                                ` : ''}
+
+                                <button onclick="toggleFavorite(event, ${idParam})" class="absolute top-2 right-2 p-1.5 bg-[#f8fafc] text-slate-700 dark:bg-[#0b1320] dark:text-slate-300">
+                                    <i class="${isFav ? 'fa-solid text-[#f26522]' : 'fa-regular'} fa-bookmark text-xs"></i>
+                                </button>
+                            </div>
+
+                            <div class="space-y-1">
+                                <div class="flex items-center justify-between text-[11px] text-slate-500">
+                                    <span>${safeCategory}</span>
+                                    ${item.isVerified ? `<span class="text-[#4a6b5d] font-semibold"><i class="fa-solid fa-check text-[10px]"></i> Verificado</span>` : ''}
+                                </div>
+
+                                <h3 onclick="openDetailModal(${idParam})" class="font-serif text-base text-[#0f172a] dark:text-[#f8fafc] font-semibold line-clamp-1 cursor-pointer hover:text-[#f26522]">
+                                    ${safeTitle}
+                                </h3>
+
+                                <div class="flex flex-wrap gap-1 pt-0.5">
+                                    ${itemTagsHtml}
+                                </div>
+
+                                <p class="text-xs text-slate-600 dark:text-slate-400 line-clamp-2 pt-1 font-normal">
+                                    ${safeDesc}
+                                </p>
+                            </div>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+                            <div class="flex items-baseline justify-between text-xs">
+                                <div>
+                                    <span class="font-bold text-sm text-[#0f172a] dark:text-white">$${Number(item.priceUsd).toFixed(2)}</span>
+                                    ${safePriceVes ? `<span class="text-slate-400 text-[10px]"> (${safePriceVes})</span>` : ''}
+                                </div>
+                                <span class="text-slate-500 text-[11px]">${safeOwner}</span>
+                            </div>
+
+                            <div class="flex items-center justify-between pt-1">
+                                <button onclick="openDetailModal(${idParam})" class="text-[11px] text-slate-500 hover:text-slate-900 underline">
+                                    Ver ficha
+                                </button>
+                                
+                                <a href="https://wa.me/${safeWhatsapp.replace(/[^0-9]/g, '')}?text=Hola,%20contacto%20desde%20EmprenRed%20por:%20${encodeURIComponent(item.title)}" target="_blank" rel="noopener" class="text-xs bg-[#1d5b99] hover:bg-[#133e68] dark:bg-slate-100 dark:hover:bg-white text-white dark:text-[#0b1320] px-2.5 py-1">
+                                    Contactar WhatsApp
+                                </a>
+                            </div>
+
+                            ${isAdminLoggedIn ? `
+                                <div class="bg-slate-900 text-white p-1.5 flex gap-2 text-[10px] mt-2">
+                                    ${item.status === 'pending' ? `<button onclick="approveProduct(${idParam})" class="text-emerald-400">Aprobar</button>` : ''}
+                                    <button onclick="toggleFeaturedAdmin(${idParam})" class="text-amber-400">${item.isFeatured ? 'Quitar Pro' : 'Destacar Pro'}</button>
+                                    <button onclick="deleteProduct(${idParam})" class="text-rose-400">Eliminar</button>
+                                </div>
+                            ` : ''}
+                        </div>
+                    </article>
+                `;
+            }).join('');
+        }
+
+        // ==========================================
+        // 2. SISTEMA DE PLANES Y MEMBRESÍAS
+        // ==========================================
+        function openPlansModal() {
+            const plan = currentUserProfile.plan || 'free';
+            const btnFree = document.getElementById('btnPlanFree');
+            const btnPro = document.getElementById('btnPlanPremium');
+            const btnInst = document.getElementById('btnPlanInstitucional');
+
+            btnFree.textContent = plan === 'free' ? 'Plan actual' : 'Plan básico';
+            btnPro.textContent = plan === 'premium' ? 'Plan activo' : 'Solicitar Plan Pro';
+            btnInst.textContent = plan === 'institucional' ? 'Plan activo' : 'Solicitar Plan Feria';
+
+            document.getElementById('planRequestBox').classList.add('hidden');
+            document.getElementById('plansModal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closePlansModal() {
+            document.getElementById('plansModal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function selectPlanAction(tier) {
+            if (tier === 'free') {
+                showToast("Ya cuentas con el Plan Estudiante gratuito.");
+                return;
+            }
+            selectedUpgradePlan = tier;
+            const titleEl = document.getElementById('planRequestTitle');
+            titleEl.textContent = tier === 'premium'
+                ? 'Activación de Plan Impulso Pro ($3.00 / mes)'
+                : 'Activación de Plan Feria Escolar ($10.00 / mes)';
+            document.getElementById('planRequestBox').classList.remove('hidden');
+        }
+
+        async function submitPlanUpgradeRequest() {
+            const ref = document.getElementById('paymentRefInput').value.trim();
+            const userEmail = currentSupabaseUser ? currentSupabaseUser.email : ref;
+            if (!userEmail) {
+                showToast("Ingresa tu correo o referencia de pago.");
+                return;
+            }
+
+            const newReq = {
+                id: Date.now(),
+                email: userEmail,
+                plan: selectedUpgradePlan || 'premium',
+                reference: ref || 'Sin referencia escrita',
+                date: new Date().toLocaleDateString('es-VE')
+            };
+
+            planRequests.unshift(newReq);
+            savePlanRequestsState();
+            updatePendingCount();
+
+            if (supabaseClient) {
+                try {
+                    await supabaseClient.from('plan_requests').insert([{
+                        user_email: newReq.email,
+                        requested_plan: newReq.plan,
+                        payment_reference: newReq.reference,
+                        status: 'pending'
+                    }]);
+                } catch (e) {
+                    console.warn("Tabla plan_requests aún no creada en Supabase, guardado localmente:", e);
+                }
+            }
+
+            const msg = `Hola EmprenRed, solicito activar el plan *${newReq.plan.toUpperCase()}* para el correo: ${newReq.email}. Referencia: ${newReq.reference}`;
+            window.open(`https://wa.me/${EMPRENRED_ADMIN_WHATSAPP}?text=${encodeURIComponent(msg)}`, '_blank');
+            
+            document.getElementById('paymentRefInput').value = '';
+            closePlansModal();
+            showToast("Solicitud enviada. EmprenRed activará tu plan tras verificar.");
+        }
+
+        // ==========================================
+        // 3. GESTIÓN DE CUENTA DE USUARIO
+        // ==========================================
+        function openAccountModal() {
+            updateAccountModalUI();
+            document.getElementById('accountModal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeAccountModal() {
+            document.getElementById('accountModal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function updateAccountModalUI() {
+            const outView = document.getElementById('accountLoggedOutView');
+            const inView = document.getElementById('accountLoggedInView');
+            const headerLabel = document.getElementById('headerAccountLabel');
+
+            if (currentSupabaseUser) {
+                outView.classList.add('hidden');
+                inView.classList.remove('hidden');
+                document.getElementById('accUserEmail').textContent = currentSupabaseUser.email;
+                headerLabel.textContent = currentSupabaseUser.email.split('@')[0];
+
+                const planKey = currentUserProfile.plan || 'free';
+                const planInfo = PLAN_LIMITS[planKey] || PLAN_LIMITS.free;
+                document.getElementById('accUserPlanBadge').textContent = planInfo.label;
+
+                const myCount = products.filter(p => p.ownerEmail === currentSupabaseUser.email).length;
+                document.getElementById('accListingsUsage').textContent = `${myCount} / ${planInfo.maxListings}`;
+            } else {
+                outView.classList.remove('hidden');
+                inView.classList.add('hidden');
+                headerLabel.textContent = 'Mi cuenta';
+            }
+        }
+
+        async function handleAccountAuth(isSignIn) {
+            if (!supabaseClient) {
+                showToast("Configura SUPABASE_URL y SUPABASE_ANON_KEY primero.");
+                return;
+            }
+            const email = document.getElementById('accEmailInput').value.trim();
+            const password = document.getElementById('accPassInput').value.trim();
+            if (!email || !password) {
+                showToast("Ingresa correo y contraseña.");
+                return;
+            }
+
+            try {
+                if (isSignIn) {
+                    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                    if (error) throw error;
+                    currentSupabaseUser = data.user;
+                    await loadUserProfileFromSupabase(data.user.id);
+                    showToast("Sesión iniciada correctamente");
+                } else {
+                    const { data, error } = await supabaseClient.auth.signUp({ email, password });
+                    if (error) throw error;
+                    if (data.user) {
+                        await supabaseClient.from('profiles').upsert([{
+                            id: data.user.id,
+                            email: email,
+                            plan: 'free',
+                            role: 'Alumno'
+                        }]);
+                    }
+                    if (data.session) {
+                        currentSupabaseUser = data.user;
+                        showToast("Cuenta creada con éxito");
+                    } else {
+                        showToast("Revisa tu correo para confirmar tu cuenta");
+                    }
+                }
+                updateAccountModalUI();
+                updateAuthUI();
+            } catch (err) {
+                showToast("Error: " + err.message);
+            }
+        }
+
+        async function signOutUserAccount() {
+            if (supabaseClient) {
+                await supabaseClient.auth.signOut();
+            }
+            currentSupabaseUser = null;
+            currentUserProfile = { plan: 'free', role: 'Alumno', full_name: '' };
+            updateAccountModalUI();
+            updateAuthUI();
+            showToast("Sesión cerrada");
+        }
+
+        // ==========================================
+        // 4. ADMINISTRACIÓN (/admin)
+        // ==========================================
+        function activateAdminInterface() {
+            isAdminLoggedIn = true;
+            document.getElementById('adminBanner').classList.remove('hidden');
+            document.getElementById('adminBanner').classList.add('flex');
+            renderProducts();
+        }
+
+        function triggerAdminLoginPrompt() {
+            if (isAdminLoggedIn) showToast("Sesión de administración activa");
+            else openAdminLoginModal();
+        }
+
+        function openAdminLoginModal() {
+            document.getElementById('adminLoginModal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeAdminLoginModal() {
+            document.getElementById('adminLoginModal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        async function handleAdminLoginSubmit(e) {
+            e.preventDefault();
+            const email = document.getElementById('adminEmailInput').value.trim();
+            const pass = document.getElementById('adminPasswordInput').value.trim();
+
+            if (supabaseClient) {
+                try {
+                    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password: pass });
+                    if (error) throw error;
+                    const { data: profile } = await supabaseClient
+                        .from('profiles')
+                        .select('role')
+                        .eq('id', data.user.id)
+                        .single();
+
+                    if (profile && profile.role === 'superadmin') {
+                        currentSupabaseUser = data.user;
+                        activateAdminInterface();
+                        closeAdminLoginModal();
+                        showToast("Acceso admin EmprenRed concedido");
+                        return;
+                    } else {
+                        await supabaseClient.auth.signOut();
+                        showToast("Esta cuenta no tiene permisos de administrador");
+                        return;
+                    }
+                } catch (err) {
+                    showToast("Error de acceso: " + err.message);
+                    return;
+                }
+            }
+
+            if (email === "admin@emprenred.com" && pass === "emprenred2026") {
+                activateAdminInterface();
+                closeAdminLoginModal();
+                showToast("Acceso admin concedido (modo local)");
+            } else {
+                showToast("Credenciales incorrectas");
+            }
+        }
+
+        async function logoutAdmin() {
+            if (supabaseClient && currentSupabaseUser) {
+                await supabaseClient.auth.signOut();
+                currentSupabaseUser = null;
+            }
+            isAdminLoggedIn = false;
+            document.getElementById('adminBanner').classList.add('hidden');
+            renderProducts();
+            showToast("Sesión admin cerrada");
+        }
+
+        function updatePendingCount() {
+            const pendingProps = products.filter(p => p.status === 'pending').length;
+            const totalPending = pendingProps + planRequests.length;
+            document.getElementById('pendingCount').textContent = totalPending;
+        }
+
+        function openModerationModal() {
+            const container = document.getElementById('pendingListContainer');
+            const pending = products.filter(p => p.status === 'pending');
+
+            if (pending.length === 0) {
+                container.innerHTML = `<p class="text-slate-500 py-2">No hay propuestas pendientes por revisar.</p>`;
+            } else {
+                container.innerHTML = pending.map(item => {
+                    const idParam = typeof item.id === 'string' ? `'${escapeHtml(item.id)}'` : item.id;
+                    return `
+                        <div class="p-3 border border-slate-200 dark:border-slate-800 space-y-1">
+                            <div class="font-bold">${escapeHtml(item.title)}</div>
+                            <div class="text-slate-500">${escapeHtml(item.owner)} (${escapeHtml(item.roleDetail)})</div>
+                            <div class="pt-2 flex gap-3">
+                                <button onclick="approveProduct(${idParam}); openModerationModal();" class="text-emerald-700 font-bold">Aprobar</button>
+                                <button onclick="deleteProduct(${idParam}); openModerationModal();" class="text-rose-700">Descartar</button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            const plansContainer = document.getElementById('pendingPlansContainer');
+            if (planRequests.length === 0) {
+                plansContainer.innerHTML = `<p class="text-slate-500 py-2">No hay solicitudes de planes pendientes.</p>`;
+            } else {
+                plansContainer.innerHTML = planRequests.map(req => `
+                    <div class="p-3 border border-slate-200 dark:border-slate-800 space-y-1">
+                        <div class="font-bold text-[#f26522] uppercase">${escapeHtml(req.plan)} — ${escapeHtml(req.email)}</div>
+                        <div class="text-slate-500">Ref: ${escapeHtml(req.reference)} (${escapeHtml(req.date)})</div>
+                        <div class="pt-2 flex gap-3">
+                            <button onclick="approvePlanRequest(${req.id})" class="text-emerald-700 font-bold">Activar Plan</button>
+                            <button onclick="dismissPlanRequest(${req.id})" class="text-rose-700">Descartar</button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            document.getElementById('moderationModal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeModerationModal() {
+            document.getElementById('moderationModal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        async function approvePlanRequest(reqId) {
+            const req = planRequests.find(r => r.id === reqId);
+            if (!req) return;
+
+            if (supabaseClient) {
+                await supabaseClient
+                    .from('profiles')
+                    .update({ plan: req.plan })
+                    .eq('email', req.email);
+            }
+
+            products.forEach(p => {
+                if (p.ownerEmail === req.email) {
+                    p.isFeatured = true;
+                }
+            });
+            saveProductsState();
+
+            planRequests = planRequests.filter(r => r.id !== reqId);
+            savePlanRequestsState();
+            updatePendingCount();
+            renderProducts();
+            openModerationModal();
+            showToast(`Plan ${req.plan} activado para ${req.email}`);
+        }
+
+        function dismissPlanRequest(reqId) {
+            planRequests = planRequests.filter(r => r.id !== reqId);
+            savePlanRequestsState();
+            updatePendingCount();
+            openModerationModal();
+        }
+
+        async function approveProduct(id) {
+            const prod = products.find(p => p.id === id);
+            if (prod) {
+                prod.status = 'approved';
+                prod.isVerified = true;
+                if (supabaseClient && typeof id === 'string') {
+                    await supabaseClient
+                        .from('listings')
+                        .update({ status: 'approved', is_verified: true })
+                        .eq('id', id);
+                }
+                saveProductsState();
+                updatePendingCount();
+                renderProducts();
+                showToast("Propuesta aprobada");
+            }
+        }
+
+        async function toggleFeaturedAdmin(id) {
+            const prod = products.find(p => p.id === id);
+            if (prod) {
+                prod.isFeatured = !prod.isFeatured;
+                if (supabaseClient && typeof id === 'string') {
+                    await supabaseClient
+                        .from('listings')
+                        .update({ is_featured: prod.isFeatured })
+                        .eq('id', id);
+                }
+                saveProductsState();
+                renderProducts();
+                showToast(prod.isFeatured ? "Marcado como Destacado Pro" : "Destacado removido");
+            }
+        }
+
+        async function deleteProduct(id) {
+            if (supabaseClient && typeof id === 'string') {
+                await supabaseClient.from('listings').delete().eq('id', id);
+            }
+            products = products.filter(p => p.id !== id);
+            saveProductsState();
+            updatePendingCount();
+            renderProducts();
+            showToast("Registro eliminado");
+        }
+
+        function toggleFavorite(event, id) {
+            event.stopPropagation();
+            if (favorites.has(id)) favorites.delete(id);
+            else favorites.add(id);
+            
+            saveFavoritesState();
+            updateFavBadgeUI();
+            renderProducts();
+        }
+
+        function openDetailModal(id) {
+            const item = products.find(p => p.id === id);
+            if (!item) return;
+
+            const itemTagsHtml = (item.tags || []).map(t => {
+                const label = tagLabels[t] || t;
+                return `<span class="bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] px-2 py-0.5 rounded font-medium">${escapeHtml(label)}</span>`;
+            }).join(' ');
+
+            const modalContent = `
+                <div class="p-6 space-y-4 text-xs">
+                    <div class="flex justify-between items-start border-b border-slate-200 dark:border-slate-800 pb-3">
+                        <div>
+                            <span class="text-slate-500 uppercase tracking-wide text-[10px]">${escapeHtml(item.category)}</span>
+                            <h2 class="font-serif text-xl text-slate-900 dark:text-white">${escapeHtml(item.title)}</h2>
+                        </div>
+                        <button onclick="closeDetailModal()" class="text-slate-400 hover:text-slate-700"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+
+                    <div class="h-48 w-full bg-slate-200 dark:bg-slate-800">
+                        <img src="${escapeHtml(item.image)}" class="w-full h-full object-cover" onerror="this.onerror=null; this.src='https://placehold.co/600x400/e2e8f0/1d5b99?text=EmprenRed';">
+                    </div>
+
+                    <div class="flex flex-wrap gap-1.5 pt-1">
+                        ${itemTagsHtml}
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 py-2 border-y border-slate-200 dark:border-slate-800">
+                        <div>
+                            <span class="text-slate-400 block">Ofrecido por</span>
+                            <span class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(item.owner)}</span>
+                            <span class="text-slate-500 block">${escapeHtml(item.roleDetail)}</span>
+                        </div>
+                        <div>
+                            <span class="text-slate-400 block">Lugar de entrega</span>
+                            <span class="font-semibold text-slate-800 dark:text-slate-200">${escapeHtml(item.deliveryPoint)}</span>
+                        </div>
+                    </div>
+
+                    <div>
+                        <span class="text-slate-400 block mb-1">Descripción</span>
+                        <p class="text-slate-700 dark:text-slate-300 leading-relaxed">${escapeHtml(item.description)}</p>
+                    </div>
+
+                    <div class="pt-3 flex justify-between items-center">
+                        <span class="text-lg font-bold text-slate-900 dark:text-white">$${Number(item.priceUsd).toFixed(2)}</span>
+                        
+                        <a href="https://wa.me/${escapeHtml(item.whatsapp).replace(/[^0-9]/g, '')}?text=Hola,%20me%20interesa:%20${encodeURIComponent(item.title)}" target="_blank" rel="noopener" class="bg-[#1d5b99] text-white dark:bg-slate-100 dark:text-[#0b1320] px-4 py-2 font-medium">
+                            Contactar vía WhatsApp
+                        </a>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('detailModalCard').innerHTML = modalContent;
+            document.getElementById('detailModal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function openRegisterModal() {
+            updateAuthUI();
+            document.getElementById('registerModal').classList.remove('opacity-0', 'pointer-events-none');
+        }
+
+        function closeRegisterModal() {
+            document.getElementById('registerModal').classList.add('opacity-0', 'pointer-events-none');
+        }
+
+        function updateAuthUI() {
+            const authStatusText = document.getElementById('authStatusText');
+            const authActionToggleBtn = document.getElementById('authActionToggleBtn');
+            const authBox = document.getElementById('supabaseAuthBox');
+            const registerForm = document.getElementById('registerForm');
+            const modalTitleText = document.getElementById('modalTitleText');
+
+            updateAccountModalUI();
+
+            if (!supabaseClient) {
+                authStatusText.textContent = "Modo vista previa (Conecta Supabase para cuentas reales)";
+                authActionToggleBtn.style.display = 'none';
+                authBox.classList.add('hidden');
+                registerForm.classList.remove('hidden');
+                return;
+            }
+
+            authActionToggleBtn.style.display = 'inline';
+
+            if (currentSupabaseUser) {
+                const planInfo = PLAN_LIMITS[currentUserProfile.plan || 'free'] || PLAN_LIMITS.free;
+                authStatusText.innerHTML = `Sesión: <b>${escapeHtml(currentSupabaseUser.email)}</b> (${planInfo.label})`;
+                authActionToggleBtn.textContent = "Cerrar sesión";
+                authBox.classList.add('hidden');
+                registerForm.classList.remove('hidden');
+                modalTitleText.textContent = "Nueva propuesta";
+            } else {
+                if (isLoginMode) {
+                    authStatusText.textContent = "Inicia sesión para publicar";
+                    authActionToggleBtn.textContent = "Registrarse";
+                    document.getElementById('authModeHelp').textContent = "Ingresa con tus credenciales verificadas.";
+                    document.getElementById('authSubmitBtn').textContent = "Iniciar Sesión";
+                } else {
+                    authStatusText.textContent = "Registro requerido (se enviará correo de verificación)";
+                    authActionToggleBtn.textContent = "Iniciar Sesión";
+                    document.getElementById('authModeHelp').textContent = "Regístrate con tu correo para verificar tu cuenta.";
+                    document.getElementById('authSubmitBtn').textContent = "Registrarse";
+                }
+                authBox.classList.remove('hidden');
+                registerForm.classList.add('hidden');
+                modalTitleText.textContent = isLoginMode ? "Iniciar Sesión" : "Registro de Cuenta";
+            }
+        }
+
+        function toggleAuthMode() {
+            if (currentSupabaseUser && supabaseClient) {
+                signOutUserAccount();
+                return;
+            }
+            isLoginMode = !isLoginMode;
+            updateAuthUI();
+        }
+
+        async function handleSupabaseAuthSubmit() {
+            if (!supabaseClient) {
+                showToast("Supabase no configurado en el código.");
+                return;
+            }
+
+            const email = document.getElementById('authEmail').value.trim();
+            const password = document.getElementById('authPassword').value.trim();
+
+            if (!email || !password) {
+                showToast("Completa correo y contraseña.");
+                return;
+            }
+
+            try {
+                if (isLoginMode) {
+                    const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+                    if (error) throw error;
+                    currentSupabaseUser = data.user;
+                    await loadUserProfileFromSupabase(data.user.id);
+                    showToast("¡Inicio de sesión exitoso!");
+                    updateAuthUI();
+                } else {
+                    const { data, error } = await supabaseClient.auth.signUp({ email, password });
+                    if (error) throw error;
+                    if (data.user) {
+                        await supabaseClient.from('profiles').upsert([{
+                            id: data.user.id,
+                            email: email,
+                            plan: 'free',
+                            role: 'Alumno'
+                        }]);
+                    }
+                    showToast("¡Registro exitoso! Revisa tu correo para verificar la cuenta.");
+                    if (data.session) {
+                        currentSupabaseUser = data.user;
+                        updateAuthUI();
+                    } else {
+                        isLoginMode = true;
+                        updateAuthUI();
+                    }
+                }
+            } catch (err) {
+                showToast("Error Auth: " + err.message);
+            }
+        }
+
+        function updateRoleDetailPlaceholder() {
+            const role = document.getElementById('formRole').value;
+            const input = document.getElementById('formRoleDetail');
+            if (role === 'Alumno') input.placeholder = 'Ej: 4to Año Sección B';
+            else if (role === 'Profesor') input.placeholder = 'Ej: Docente de Química';
+            else input.placeholder = 'Ej: Representante / Apoderado';
+        }
+
+        async function handleFormSubmit(e) {
+            e.preventDefault();
+
+            if (supabaseClient && !currentSupabaseUser) {
+                showToast("Debes iniciar sesión y verificar tu correo para publicar.");
+                return;
+            }
+
+            // Validar límite según plan del usuario
+            if (currentSupabaseUser) {
+                const planInfo = PLAN_LIMITS[currentUserProfile.plan || 'free'] || PLAN_LIMITS.free;
+                const userListingsCount = products.filter(p => p.ownerEmail === currentSupabaseUser.email).length;
+                if (userListingsCount >= planInfo.maxListings) {
+                    showToast(`Alcanzaste el límite de ${planInfo.maxListings} publicaciones de tu plan. Mejora a Plan Pro.`);
+                    closeRegisterModal();
+                    openPlansModal();
+                    return;
+                }
+            }
+
+            const selectedCheckboxes = Array.from(document.querySelectorAll('.form-tag-checkbox:checked')).map(cb => cb.value);
+            const tagsError = document.getElementById('formTagsError');
+
+            if (selectedCheckboxes.length === 0) {
+                tagsError.classList.remove('hidden');
+                return;
+            } else {
+                tagsError.classList.add('hidden');
+            }
+
+            const title = document.getElementById('formTitle').value.trim();
+            const owner = document.getElementById('formOwner').value.trim();
+            const role = document.getElementById('formRole').value;
+            const roleDetail = document.getElementById('formRoleDetail').value.trim();
+            const category = document.getElementById('formCategory').value;
+            const priceUsd = parseFloat(document.getElementById('formPriceUsd').value) || 0;
+            const priceVes = document.getElementById('formPriceVes').value.trim();
+            const whatsapp = document.getElementById('formWhatsapp').value.trim();
+            const deliveryPoint = document.getElementById('formDeliveryPoint').value.trim();
+            let image = document.getElementById('formImage').value.trim();
+            const description = document.getElementById('formDescription').value.trim();
+
+            if (!image) {
+                image = "https://images.unsplash.com/photo-1522202176988-66273c2fd55f?auto=format&fit=crop&w=600&q=80";
+            }
+
+            const planInfo = PLAN_LIMITS[currentUserProfile.plan || 'free'] || PLAN_LIMITS.free;
+            const ownerEmail = currentSupabaseUser ? currentSupabaseUser.email : '';
+
+            const newProduct = {
+                id: Date.now(),
+                title,
+                owner,
+                ownerEmail,
+                role,
+                roleDetail,
+                category,
+                tags: selectedCheckboxes,
+                priceUsd,
+                priceVes: priceVes || null,
+                image,
+                description,
+                whatsapp,
+                deliveryPoint,
+                payments: ["Pago Móvil", "Efectivo"],
+                rating: 5.0,
+                reviewsCount: 1,
+                isVerified: false,
+                isFeatured: planInfo.isFeatured,
+                status: "pending",
+                createdAt: new Date().toISOString().split('T')[0]
+            };
+
+            if (supabaseClient && currentSupabaseUser) {
+                try {
+                    const { data, error } = await supabaseClient
+                        .from('listings')
+                        .insert([{
+                            author_id: currentSupabaseUser.id,
+                            owner_name: owner,
+                            owner_email: ownerEmail,
+                            role: role,
+                            role_detail: roleDetail,
+                            title: title,
+                            category: category,
+                            tags: selectedCheckboxes,
+                            price_usd: priceUsd,
+                            price_ves_label: priceVes || null,
+                            whatsapp: whatsapp,
+                            delivery_point: deliveryPoint,
+                            image_url: image,
+                            description: description,
+                            is_verified: false,
+                            is_featured: planInfo.isFeatured,
+                            status: 'pending'
+                        }])
+                        .select()
+                        .single();
+                    if (!error && data) {
+                        newProduct.id = data.id;
+                    }
+                } catch (err) {
+                    console.warn("Error guardando en Supabase, guardado localmente:", err);
+                }
+            }
+
+            products.unshift(newProduct);
+            saveProductsState();
+            updatePendingCount();
+            document.getElementById('registerForm').reset();
+            closeRegisterModal();
+            renderProducts();
+            showToast("Propuesta enviada para revisión.");
+        }
+
+        function showToast(message) {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            toast.className = `bg-[#1d5b99] text-white px-3 py-2 text-xs transition duration-200 opacity-0 translate-y-1 shadow-md`;
+            toast.textContent = message;
+            container.appendChild(toast);
+
+            setTimeout(() => toast.classList.remove('opacity-0', 'translate-y-1'), 10);
+            setTimeout(() => {
+                toast.classList.add('opacity-0');
+                setTimeout(() => toast.remove(), 200);
+            }, 3000);
+        }
+
+        window.onclick = function(e) {
+            if (e.target === document.getElementById('detailModal')) closeDetailModal();
+            if (e.target === document.getElementById('registerModal')) closeRegisterModal();
+            if (e.target === document.getElementById('adminLoginModal')) closeAdminLoginModal();
+            if (e.target === document.getElementById('moderationModal')) closeModerationModal();
+            if (e.target === document.getElementById('plansModal')) closePlansModal();
+            if (e.target === document.getElementById('accountModal')) closeAccountModal();
+        };
+    </script>
+</body>
+</html>
