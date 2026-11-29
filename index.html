@@ -411,6 +411,16 @@
                 <h4 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Solicitudes de Plan Premium</h4>
                 <div id="pendingPlansContainer" class="space-y-3"></div>
             </div>
+
+            <div class="space-y-2 text-xs border-t border-slate-200 dark:border-slate-800 pt-4">
+                <div class="flex items-center justify-between">
+                    <h4 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Gestión de Usuarios y Roles</h4>
+                    <button type="button" onclick="loadProfilesForAdmin()" class="text-[10px] text-[#1d5b99] dark:text-blue-400 underline">Actualizar lista</button>
+                </div>
+                <div id="adminUsersContainer" class="space-y-2">
+                    <p class="text-slate-500 py-1">Abre el panel o pulsa actualizar para cargar perfiles.</p>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -1328,6 +1338,7 @@
             }
 
             document.getElementById('moderationModal').classList.remove('opacity-0', 'pointer-events-none');
+            loadProfilesForAdmin();
         }
 
         function closeModerationModal() {
@@ -1365,6 +1376,82 @@
             savePlanRequestsState();
             updatePendingCount();
             openModerationModal();
+        }
+
+        async function loadProfilesForAdmin() {
+            const container = document.getElementById('adminUsersContainer');
+            if (!container) return;
+
+            if (!supabaseClient) {
+                container.innerHTML = `<p class="text-slate-500 py-1">Conecta Supabase para gestionar perfiles de usuarios.</p>`;
+                return;
+            }
+
+            container.innerHTML = `<p class="text-slate-500 py-1">Cargando usuarios...</p>`;
+
+            try {
+                const { data, error } = await supabaseClient
+                    .from('profiles')
+                    .select('id, email, full_name, role, plan, created_at')
+                    .order('created_at', { ascending: false });
+
+                if (error) throw error;
+
+                if (!data || data.length === 0) {
+                    container.innerHTML = `<p class="text-slate-500 py-1">No hay usuarios registrados en profiles todavía.</p>`;
+                    return;
+                }
+
+                container.innerHTML = data.map(u => {
+                    const safeEmail = escapeHtml(u.email || 'Sin correo');
+                    const safeId = escapeHtml(u.id);
+                    const isSuper = u.role === 'superadmin';
+                    return `
+                        <div class="p-2.5 border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#0b1320] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <div class="font-semibold text-slate-800 dark:text-slate-100 truncate">${safeEmail}</div>
+                                <div class="text-[10px] text-slate-500">Rol actual: <b class="${isSuper ? 'text-[#f26522]' : 'text-slate-700 dark:text-slate-300'}">${escapeHtml(u.role)}</b> · Plan: <b>${escapeHtml(u.plan || 'free')}</b></div>
+                            </div>
+                            <div class="flex items-center gap-2 flex-shrink-0">
+                                <select id="roleSelect-${safeId}" class="p-1 border border-slate-300 dark:border-slate-700 bg-transparent text-[11px] rounded">
+                                    <option value="Alumno" ${u.role === 'Alumno' ? 'selected' : ''}>Alumno</option>
+                                    <option value="Profesor" ${u.role === 'Profesor' ? 'selected' : ''}>Profesor</option>
+                                    <option value="Comunidad" ${u.role === 'Comunidad' ? 'selected' : ''}>Comunidad</option>
+                                    <option value="superadmin" ${u.role === 'superadmin' ? 'selected' : ''}>superadmin</option>
+                                </select>
+                                <button type="button" onclick="promoteUserRole('${safeId}', '${safeEmail}')" class="px-2.5 py-1 bg-[#1d5b99] hover:bg-[#133e68] text-white text-[11px] font-medium rounded">
+                                    Guardar rol
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            } catch (err) {
+                container.innerHTML = `<p class="text-rose-500 py-1">Error al cargar usuarios: ${escapeHtml(err.message)}</p>`;
+            }
+        }
+
+        async function promoteUserRole(userId, emailLabel) {
+            if (!supabaseClient) {
+                showToast("Supabase no está conectado.");
+                return;
+            }
+            const selectEl = document.getElementById(`roleSelect-${userId}`);
+            if (!selectEl) return;
+            const newRole = selectEl.value;
+
+            try {
+                const { error } = await supabaseClient
+                    .from('profiles')
+                    .update({ role: newRole })
+                    .eq('id', userId);
+
+                if (error) throw error;
+                showToast(`Rol de ${emailLabel} actualizado a ${newRole}`);
+                await loadProfilesForAdmin();
+            } catch (err) {
+                showToast("No se pudo actualizar el rol: " + err.message);
+            }
         }
 
         async function approveProduct(id) {
