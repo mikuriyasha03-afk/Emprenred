@@ -157,7 +157,7 @@
     </header>
 
     <!-- INTRO & BUSCADOR EDITORIAL -->
-    <section class="w-full px-3.5 sm:px-8 pt-5 sm:pt-8 pb-3 sm:pb-4">
+    <section id="catalogHeroSection" class="w-full px-3.5 sm:px-8 pt-5 sm:pt-8 pb-3 sm:pb-4">
         <div>
             <p class="text-[11px] sm:text-xs font-semibold uppercase tracking-wider text-[#f26522] mb-1.5 sm:mb-2" id="currentLiceoDisplay">E.T. "Oscar Fernando Benedetti"</p>
             <h1 class="font-serif text-2xl sm:text-4xl font-normal tracking-tight text-[#0f172a] dark:text-[#f8fafc] leading-snug">
@@ -186,8 +186,63 @@
         </div>
     </section>
 
+    <!-- APARTADO EXCLUSIVO /ADMIN (SOLO VISIBLE AL ENTRAR POR /admin) -->
+    <section id="adminPortalSection" class="hidden w-full px-3.5 sm:px-8 py-6">
+        <div class="bg-white dark:bg-[#152238] border border-slate-200 dark:border-slate-800 rounded-lg p-5 sm:p-6 space-y-6 shadow-sm">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
+                <div>
+                    <span class="text-[10px] font-semibold uppercase tracking-wider text-[#f26522]">Ruta /admin</span>
+                    <h2 class="font-serif text-2xl text-[#0f172a] dark:text-[#f8fafc]">Centro de Administración EmprenRed</h2>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">Moderación de propuestas, activación de planes y gestión de roles de usuario.</p>
+                </div>
+                <div class="flex items-center gap-2 text-xs">
+                    <button type="button" onclick="refreshAdminPortalData()" class="px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition">
+                        Actualizar datos
+                    </button>
+                    <button type="button" onclick="exitAdminPortalToCatalog()" class="px-3 py-1.5 bg-[#1d5b99] text-white rounded hover:bg-[#133e68] transition">
+                        Ver catálogo
+                    </button>
+                </div>
+            </div>
+
+            <!-- PESTAÑAS INTERNAS DEL APARTADO /ADMIN -->
+            <div class="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-3 text-xs overflow-x-auto yt-scroll">
+                <button type="button" id="adminTab-proposals" onclick="switchAdminTab('proposals')" class="admin-tab-btn px-3 py-1.5 rounded font-semibold bg-[#1d5b99] text-white">
+                    Propuestas (<span id="adminTabProposalsCount">0</span>)
+                </button>
+                <button type="button" id="adminTab-plans" onclick="switchAdminTab('plans')" class="admin-tab-btn px-3 py-1.5 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    Planes (<span id="adminTabPlansCount">0</span>)
+                </button>
+                <button type="button" id="adminTab-users" onclick="switchAdminTab('users')" class="admin-tab-btn px-3 py-1.5 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                    Usuarios y Roles
+                </button>
+            </div>
+
+            <!-- TAB 1: PROPUESTAS -->
+            <div id="adminPanel-proposals" class="admin-tab-panel space-y-3 text-xs">
+                <h3 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Propuestas pendientes de aprobación</h3>
+                <div id="portalPendingProposals" class="space-y-2.5"></div>
+            </div>
+
+            <!-- TAB 2: PLANES -->
+            <div id="adminPanel-plans" class="admin-tab-panel hidden space-y-3 text-xs">
+                <h3 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Solicitudes de Plan Premium / Feria</h3>
+                <div id="portalPendingPlans" class="space-y-2.5"></div>
+            </div>
+
+            <!-- TAB 3: USUARIOS Y ROLES -->
+            <div id="adminPanel-users" class="admin-tab-panel hidden space-y-3 text-xs">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold uppercase tracking-wider text-slate-400 text-[10px]">Promover o cambiar rol de usuarios</h3>
+                    <button type="button" onclick="loadProfilesForAdmin()" class="text-[11px] text-[#1d5b99] dark:text-blue-400 underline">Recargar perfiles</button>
+                </div>
+                <div id="portalAdminUsers" class="space-y-2"></div>
+            </div>
+        </div>
+    </section>
+
     <!-- MAIN CONTAINER -->
-    <main class="w-full px-3.5 sm:px-8 py-2 flex-grow space-y-4 sm:space-y-6">
+    <main id="catalogMainSection" class="w-full px-3.5 sm:px-8 py-2 flex-grow space-y-4 sm:space-y-6">
         
         <!-- BARRA DE FILTROS LIMPIOS -->
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 md:gap-4 border-y border-slate-200 dark:border-slate-800 py-2.5 sm:py-3 text-xs">
@@ -682,21 +737,15 @@
             }
             updateAuthUI();
 
-            // Soporte automático para emprenred.shop/admin, #admin o ?admin=1
-            const currentPath = window.location.pathname.toLowerCase();
-            const currentSearch = window.location.search.toLowerCase();
-            if (
-                currentPath.endsWith('/admin') ||
-                currentPath.endsWith('/admin/') ||
-                currentPath.endsWith('/admin.html') ||
-                window.location.hash === '#admin' ||
-                currentSearch.includes('admin=1')
-            ) {
+            // Soporte automático para /admin (solo si se entra por ruta/hash/query de admin)
+            if (isAdminRouteEntered()) {
                 if (isAdminLoggedIn) {
-                    openModerationModal();
+                    showAdminPortalSection();
                 } else {
                     openAdminLoginModal();
                 }
+            } else {
+                hideAdminPortalSection();
             }
         });
 
@@ -1221,10 +1270,114 @@
             showToast("Sesión cerrada");
         }
 
+        function isAdminRouteEntered() {
+            const currentPath = window.location.pathname.toLowerCase();
+            const currentSearch = window.location.search.toLowerCase();
+            return (
+                currentPath.endsWith('/admin') ||
+                currentPath.endsWith('/admin/') ||
+                currentPath.endsWith('/admin.html') ||
+                window.location.hash === '#admin' ||
+                currentSearch.includes('admin=1')
+            );
+        }
+
+        let activeAdminTab = 'proposals';
+
+        function switchAdminTab(tabName) {
+            activeAdminTab = tabName;
+            document.querySelectorAll('.admin-tab-btn').forEach(btn => {
+                const isTarget = btn.id === `adminTab-${tabName}`;
+                btn.className = isTarget
+                    ? "admin-tab-btn px-3 py-1.5 rounded font-semibold bg-[#1d5b99] text-white"
+                    : "admin-tab-btn px-3 py-1.5 rounded font-medium bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300";
+            });
+            document.querySelectorAll('.admin-tab-panel').forEach(panel => {
+                panel.classList.toggle('hidden', panel.id !== `adminPanel-${tabName}`);
+            });
+            if (tabName === 'users') {
+                loadProfilesForAdmin();
+            }
+        }
+
+        function showAdminPortalSection() {
+            if (!isAdminLoggedIn || !isAdminRouteEntered()) return;
+            document.getElementById('catalogHeroSection')?.classList.add('hidden');
+            document.getElementById('catalogMainSection')?.classList.add('hidden');
+            document.getElementById('adminPortalSection')?.classList.remove('hidden');
+            refreshAdminPortalData();
+        }
+
+        function hideAdminPortalSection() {
+            document.getElementById('adminPortalSection')?.classList.add('hidden');
+            document.getElementById('catalogHeroSection')?.classList.remove('hidden');
+            document.getElementById('catalogMainSection')?.classList.remove('hidden');
+        }
+
+        function exitAdminPortalToCatalog() {
+            hideAdminPortalSection();
+        }
+
+        function refreshAdminPortalData() {
+            const pending = products.filter(p => p.status === 'pending');
+            const propCountEl = document.getElementById('adminTabProposalsCount');
+            const planCountEl = document.getElementById('adminTabPlansCount');
+            if (propCountEl) propCountEl.textContent = pending.length;
+            if (planCountEl) planCountEl.textContent = planRequests.length;
+
+            const propContainer = document.getElementById('portalPendingProposals');
+            if (propContainer) {
+                if (pending.length === 0) {
+                    propContainer.innerHTML = `<p class="text-slate-500 py-2">No hay propuestas pendientes por aprobar.</p>`;
+                } else {
+                    propContainer.innerHTML = pending.map(item => {
+                        const idParam = typeof item.id === 'string' ? `'${escapeHtml(item.id)}'` : item.id;
+                        return `
+                            <div class="p-3 border border-slate-200 dark:border-slate-800 rounded bg-slate-50 dark:bg-[#0b1320] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <div>
+                                    <div class="font-bold text-slate-900 dark:text-white">${escapeHtml(item.title)}</div>
+                                    <div class="text-slate-500">${escapeHtml(item.owner)} (${escapeHtml(item.roleDetail)}) · $${Number(item.priceUsd).toFixed(2)}</div>
+                                </div>
+                                <div class="flex gap-3">
+                                    <button type="button" onclick="approveProduct(${idParam}); refreshAdminPortalData();" class="text-emerald-600 dark:text-emerald-400 font-bold">Aprobar</button>
+                                    <button type="button" onclick="deleteProduct(${idParam}); refreshAdminPortalData();" class="text-rose-600 dark:text-rose-400">Descartar</button>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+                }
+            }
+
+            const plansContainer = document.getElementById('portalPendingPlans');
+            if (plansContainer) {
+                if (planRequests.length === 0) {
+                    plansContainer.innerHTML = `<p class="text-slate-500 py-2">No hay solicitudes de planes pendientes.</p>`;
+                } else {
+                    plansContainer.innerHTML = planRequests.map(req => `
+                        <div class="p-3 border border-slate-200 dark:border-slate-800 rounded bg-slate-50 dark:bg-[#0b1320] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                            <div>
+                                <div class="font-bold text-[#f26522] uppercase">${escapeHtml(req.plan)} — ${escapeHtml(req.email)}</div>
+                                <div class="text-slate-500">Ref: ${escapeHtml(req.reference)} (${escapeHtml(req.date)})</div>
+                            </div>
+                            <div class="flex gap-3">
+                                <button type="button" onclick="approvePlanRequest(${req.id}); refreshAdminPortalData();" class="text-emerald-600 dark:text-emerald-400 font-bold">Activar Plan</button>
+                                <button type="button" onclick="dismissPlanRequest(${req.id}); refreshAdminPortalData();" class="text-rose-600 dark:text-rose-400">Descartar</button>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            loadProfilesForAdmin();
+        }
+
         function activateAdminInterface() {
             isAdminLoggedIn = true;
             document.getElementById('adminBanner').classList.remove('hidden');
             document.getElementById('adminBanner').classList.add('flex');
+            if (isAdminRouteEntered()) {
+                showAdminPortalSection();
+            }
             renderProducts();
         }
 
@@ -1289,6 +1442,8 @@
             }
             isAdminLoggedIn = false;
             document.getElementById('adminBanner').classList.add('hidden');
+            document.getElementById('adminBanner').classList.remove('flex');
+            hideAdminPortalSection();
             renderProducts();
             showToast("Sesión admin cerrada");
         }
@@ -1402,7 +1557,7 @@
                     return;
                 }
 
-                container.innerHTML = data.map(u => {
+                const usersHtml = data.map(u => {
                     const safeEmail = escapeHtml(u.email || 'Sin correo');
                     const safeId = escapeHtml(u.id);
                     const isSuper = u.role === 'superadmin';
@@ -1426,6 +1581,9 @@
                         </div>
                     `;
                 }).join('');
+                container.innerHTML = usersHtml;
+                const portalUsersEl = document.getElementById('portalAdminUsers');
+                if (portalUsersEl) portalUsersEl.innerHTML = usersHtml;
             } catch (err) {
                 container.innerHTML = `<p class="text-rose-500 py-1">Error al cargar usuarios: ${escapeHtml(err.message)}</p>`;
             }
