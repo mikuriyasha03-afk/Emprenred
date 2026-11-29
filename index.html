@@ -593,100 +593,7 @@
             institucional: { label: 'Plan Feria Escolar', maxListings: 999, isFeatured: true }
         };
 
-        const initialProducts = [
-            {
-                id: 1,
-                title: "Galletas artesanales de chispas y Red Velvet",
-                owner: "Sofía Martínez",
-                ownerEmail: "sofia@ejemplo.com",
-                role: "Alumno",
-                roleDetail: "4to Año B",
-                category: "Alimentos & Dulces",
-                tags: ["gluten-free", "in-stock"],
-                priceUsd: 2.50,
-                priceVes: "100 Bs",
-                image: "https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=600&q=80",
-                description: "Preparadas de forma casera cada mañana. Opción 100% sin gluten disponible. Entrega directa en el área del primer recreo.",
-                whatsapp: "+584121234567",
-                deliveryPoint: "Pasillo principal (10:00 am)",
-                payments: ["Pago Móvil", "Efectivo"],
-                rating: 4.9,
-                reviewsCount: 18,
-                isVerified: true,
-                isFeatured: true,
-                status: "approved",
-                createdAt: "2026-03-01"
-            },
-            {
-                id: 2,
-                title: "Asesorías de Física, Química y Matemática",
-                owner: "Prof. Carlos Mendoza",
-                ownerEmail: "carlos@ejemplo.com",
-                role: "Profesor",
-                roleDetail: "Docente Ciencias",
-                category: "Tutorías & Clases",
-                tags: ["custom-order"],
-                priceUsd: 8.00,
-                priceVes: "320 Bs",
-                image: "https://images.unsplash.com/photo-1434030216411-0b793f4b4173?auto=format&fit=crop&w=600&q=80",
-                description: "Resolución de guías prácticas y refuerzo individualizado para exámenes finales.",
-                whatsapp: "+584149876543",
-                deliveryPoint: "Biblioteca escolar (2:00 pm)",
-                payments: ["Pago Móvil", "Zinli"],
-                rating: 5.0,
-                reviewsCount: 32,
-                isVerified: true,
-                isFeatured: false,
-                status: "approved",
-                createdAt: "2026-03-02"
-            },
-            {
-                id: 3,
-                title: "Mantenimiento básico y formateo de Laptops",
-                owner: "Mateo Silva",
-                ownerEmail: "mateo@ejemplo.com",
-                role: "Alumno",
-                roleDetail: "5to Año Electrónica",
-                category: "Tecnología & Servicios",
-                tags: ["in-stock"],
-                priceUsd: 15.00,
-                priceVes: "600 Bs",
-                image: "https://images.unsplash.com/photo-1597872250969-25923240ccd1?auto=format&fit=crop&w=600&q=80",
-                description: "Instalación de paquetes de oficina, limpieza de virus e inspección física.",
-                whatsapp: "+584241122334",
-                deliveryPoint: "Entrada principal (Hora de salida)",
-                payments: ["Pago Móvil", "Zinli"],
-                rating: 4.8,
-                reviewsCount: 12,
-                isVerified: false,
-                isFeatured: false,
-                status: "pending",
-                createdAt: "2026-03-03"
-            },
-            {
-                id: 4,
-                title: "Encuadernación y libretas hechas a mano",
-                owner: "Elena Morales",
-                ownerEmail: "elena@ejemplo.com",
-                role: "Comunidad",
-                roleDetail: "Representante",
-                category: "Papelería & Arte",
-                tags: ["vegan", "custom-order"],
-                priceUsd: 5.00,
-                priceVes: "200 Bs",
-                image: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80",
-                description: "Libretas empastadas artesanalmente con papel reciclado de alto gramaje e insumos veganos.",
-                whatsapp: "+584125566778",
-                deliveryPoint: "Portería del plantel (Mañana)",
-                payments: ["Pago Móvil", "Efectivo"],
-                rating: 4.9,
-                reviewsCount: 25,
-                isVerified: true,
-                isFeatured: true,
-                status: "approved",
-                createdAt: "2026-03-04"
-            }
-        ];
+        const initialProducts = [];
 
         let products = (() => {
             const saved = localStorage.getItem('emprenred_products');
@@ -790,7 +697,7 @@
                     .from('listings')
                     .select('*')
                     .order('created_at', { ascending: false });
-                if (!error && data && data.length > 0) {
+                if (!error && Array.isArray(data)) {
                     products = data.map(row => ({
                         id: row.id,
                         title: row.title,
@@ -812,8 +719,9 @@
                         isVerified: Boolean(row.is_verified),
                         isFeatured: Boolean(row.is_featured),
                         status: row.status || 'pending',
-                        createdAt: row.created_at ? row.created_at.split('T')[0] : '2026-03-01'
+                        createdAt: row.created_at ? row.created_at.split('T')[0] : new Date().toISOString().split('T')[0]
                     }));
+                    saveProductsState();
                 }
             } catch (e) {
                 console.warn("Usando caché local de publicaciones:", e);
